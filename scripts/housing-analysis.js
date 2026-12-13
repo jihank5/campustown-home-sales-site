@@ -107,6 +107,21 @@
       element.append(list);
     }
   }
+  function emphasizeNames(id, names) {
+    if (!names.length) return;
+    const paragraph = document.querySelector(`#${id} p`);
+    if (!paragraph) return;
+    const pattern = new RegExp(names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length).join('|'), 'g');
+    const text = paragraph.textContent, fragment = document.createDocumentFragment();
+    let cursor = 0;
+    for (const match of text.matchAll(pattern)) {
+      fragment.append(document.createTextNode(text.slice(cursor, match.index)));
+      const strong = document.createElement('strong'); strong.className = 'answer-city'; strong.textContent = match[0]; fragment.append(strong);
+      cursor = match.index + match[0].length;
+    }
+    fragment.append(document.createTextNode(text.slice(cursor)));
+    paragraph.replaceChildren(fragment);
+  }
   function appendDataTable(containerId, headings, rows) {
     const container = document.getElementById(containerId);
     container.replaceChildren();
@@ -585,14 +600,14 @@
         const values=[row.label,row.campus,integer.format(row.count),currency.format(row.medianPrice),row.medianMiles===null?'n/a':`${decimal.format(row.medianMiles)} mi`];
         values.forEach((value,index)=>{
           const td=document.createElement('td');td.dataset.label=['City','Campus area','Sales','Median price','Median miles'][index];
-          if(index===0){const button=document.createElement('button');button.type='button';button.className='sort-button table-city-select';button.textContent=value;button.addEventListener('click',()=>{locationSelect.value=`city|${row.label}`;updateOverview();});td.append(button);}
+          if(index===0){const button=document.createElement('button');button.type='button';button.className='table-city-select';button.textContent=value;button.addEventListener('click',event=>{event.stopPropagation();locationSelect.value=`city|${row.label}`;updateOverview();});td.append(button);}
           else td.textContent=value;
           if(index>1)td.classList.add('num');tr.append(td);
         });tbody.append(tr);
       });
       document.querySelectorAll('#overview-table thead th').forEach(th=>{
         const active=th.dataset.sort===sortKey;th.setAttribute('aria-sort',active?(sortDirection===1?'ascending':'descending'):'none');
-        const button=th.querySelector('button');const base=button.textContent.replace(/[ ↑↓]$/,'');button.textContent=active?`${base} ${sortDirection===1?'↑':'↓'}`:base;
+        const button=th.querySelector('button');button.textContent=button.dataset.label;
       });
       sortSelect.value=sortKey;
       sortDirectionButton.textContent=sortDirection===1?'Ascending':'Descending';
@@ -661,7 +676,8 @@
     const q1 = [...groupBy(validRows, row => row.label)].map(([label, rows]) => ({ label, value: median(rows.map(row => row.price)), count: rows.length })).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
     const q1Top = q1.length ? q1.filter(row => row.value === q1[0].value) : [];
     setFinding('q1-answer', q1Top.length ? `${q1Top.map(row => row.label).join(', ')}${q1Top.length > 1 ? ' tie for' : ' has'} the highest median sale price at ${currency.format(q1Top[0].value)}.` : 'No city has a valid-price sale to calculate a median.');
-    drawHorizontalBars('q1-chart', q1, { axisTitle: 'Median sale price (US dollars)', tickFormat: currency.format, valueFormat: currency.format, tooltip: row => `${row.label}\nMedian sale price: ${currency.format(row.value)}\nQualifying sales: ${integer.format(row.count)}` });
+    emphasizeNames('q1-answer', q1Top.map(row => row.label));
+    drawHorizontalBars('q1-chart', q1, { axisTitle: 'Median sale price (US dollars)', tickFormat: currency.format, valueFormat: currency.format, barClass: row => q1Top.some(top => top.label === row.label) ? 'bar-highlight' : 'bar-main', tooltip: row => `${row.label}\nMedian sale price: ${currency.format(row.value)}\nQualifying sales: ${integer.format(row.count)}` });
 
     // Q2: all usable sale prices; no valid-price cut.
     const q2 = [...groupBy(priceRows, row => row.label)].map(([label, rows]) => {
@@ -750,7 +766,8 @@
       const lowest = grouped.length ? grouped.filter(row => row.value === grouped[0].value) : [];
       const bedLabel = beds === null ? 'selected bedroom count' : `${integer.format(beds)} ${beds === 1 ? 'bedroom' : 'bedrooms'}`;
       setFinding('q7-answer', lowest.length ? `${lowest.map(row => row.label).join(', ')}${lowest.length > 1 ? ' tie for' : ' has'} the lowest median sale price for ${bedLabel}, at ${currency.format(lowest[0].value)} (${integer.format(lowest[0].count)} qualifying sales).` : `No valid-price sales are available for ${bedLabel}.`);
-      drawHorizontalBars('q7-chart', grouped, { axisTitle: `Median sale price for ${bedLabel} (US dollars)`, tickFormat: currency.format, valueFormat: currency.format, tooltip: row => `${row.label}\nMedian sale price: ${currency.format(row.value)}\nQualifying sales: ${integer.format(row.count)}` });
+      emphasizeNames('q7-answer', lowest.map(row => row.label));
+      drawHorizontalBars('q7-chart', grouped, { axisTitle: `Median sale price for ${bedLabel} (US dollars)`, tickFormat: currency.format, valueFormat: currency.format, barClass: row => lowest.some(city => city.label === row.label) ? 'bar-highlight' : 'bar-main', tooltip: row => `${row.label}\nMedian sale price: ${currency.format(row.value)}\nQualifying sales: ${integer.format(row.count)}` });
     }
     bedSelect.addEventListener('change', updateQ7);
     updateQ7();
@@ -765,7 +782,8 @@
       const grouped = [...groupBy(scoped, row => row.label)].map(([label, rows]) => ({ label, value: median(rows.map(row => row.daysOnMarket)), count: rows.length })).sort((a, b) => a.value - b.value || a.label.localeCompare(b.label));
       const shortest = grouped.length ? grouped.filter(row => row.value === grouped[0].value) : [];
       setFinding('q8-answer', shortest.length ? `${shortest.map(row => row.label).join(', ')}${shortest.length > 1 ? ' tie for' : ' has'} the shortest median days on market at ${fmtDay(shortest[0].value)}. Selected range: ${fmtDateRange(minimum, maximum)}.` : `No sales with usable listing and contract dates fall within ${fmtDateRange(minimum, maximum)} and the valid-price scope.`, shortest.map(row => `${row.label}: ${fmtDay(row.value)} median using ${integer.format(row.count)} ${row.count === 1 ? 'sale' : 'sales'} with both dates.`));
-      drawHorizontalBars('q8-chart', grouped, { axisTitle: 'Median days on market (days)', tickFormat: value => decimal.format(value), valueFormat: value => fmtDay(value), tooltip: row => `${row.label}\nMedian days on market: ${fmtDay(row.value)}\nSales used (both dates present): ${integer.format(row.count)}\nSelected range: ${fmtDateRange(minimum, maximum)}` });
+      emphasizeNames('q8-answer', shortest.map(row => row.label));
+      drawHorizontalBars('q8-chart', grouped, { axisTitle: 'Median days on market (days)', tickFormat: value => decimal.format(value), valueFormat: value => fmtDay(value), barClass: row => shortest.some(city => city.label === row.label) ? 'bar-highlight' : 'bar-main', tooltip: row => `${row.label}\nMedian days on market: ${fmtDay(row.value)}\nSales used (both dates present): ${integer.format(row.count)}\nSelected range: ${fmtDateRange(minimum, maximum)}` });
     }
     q8Min.addEventListener('input', updateQ8); q8Max.addEventListener('input', updateQ8);
     updateQ8();

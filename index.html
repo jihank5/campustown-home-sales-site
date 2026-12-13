@@ -38,6 +38,9 @@
     .theme-toggle, .control input, .control select { border:1px solid var(--border); border-radius:.5rem; background:var(--input-bg); color:var(--text); font:inherit; }
     .theme-toggle { flex:0 0 auto; padding:.6rem .85rem; background:var(--surface); font-size:.92rem; font-weight:650; cursor:pointer; }
     .theme-toggle:hover { border-color:var(--answer-edge); }
+    button, select, input { accent-color:var(--answer-edge); }
+    button, select { transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease; }
+    button:active { transform:translateY(1px); }
     :focus-visible { outline:3px solid var(--median); outline-offset:2px; }
     .lede { max-width:58rem; margin:.85rem 0 1rem; color:var(--muted); font-size:1.08rem; }
     .site-nav { display:flex; flex-wrap:wrap; gap:.4rem; overflow:visible; padding:.25rem 0 1rem; }
@@ -55,8 +58,9 @@
     .dual-range { display:flex; flex-direction:column; gap:.1rem; }
     .dual-range input[type=range] { width:100%; min-width:0; min-height:1.3rem; padding:0; border:0; background:transparent; accent-color:var(--answer-edge); }
     .filter-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; margin:.75rem 0 1rem; }
-    .filter-actions button, .sort-button { border:1px solid var(--border); border-radius:.45rem; padding:.45rem .7rem; color:var(--text); background:var(--surface); font:inherit; cursor:pointer; }
+    .filter-actions button, .sort-direction { border:1px solid var(--border); border-radius:.55rem; padding:.55rem .85rem; color:var(--text); background:var(--surface); font:inherit; font-weight:650; cursor:pointer; }
     .filter-actions button:hover,.sort-button:hover { border-color:var(--answer-edge); }
+    .filter-actions button:hover,.sort-direction:hover,.theme-toggle:hover { background:var(--answer); }
     #share-status { color:var(--muted); font-size:.88rem; }
     .metric-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; margin:1rem 0; }
     .metric-card,.map-card,.compare-card { min-width:0; padding:1rem; border:1px solid var(--border); border-radius:.7rem; background:var(--page); }
@@ -75,12 +79,17 @@
     .compare-values { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
     .compare-values span { display:block; color:var(--muted); font-size:.78rem; }
     .compare-values strong { display:block; font-size:1.1rem; font-variant-numeric:tabular-nums; }
-    .sort-button { border:0; padding:.15rem .25rem; background:transparent; font-weight:700; }
+    .sort-button { display:inline-flex; align-items:center; gap:.4rem; border:0; padding:.25rem .3rem; color:var(--text); background:transparent; font:inherit; font-size:.82rem; font-weight:700; cursor:pointer; }
+    .sort-button::after { content:""; display:inline-block; width:.48rem; height:.48rem; flex:0 0 auto; border:solid var(--muted); border-width:0 1.5px 1.5px 0; transform:translateY(-.12rem) rotate(45deg); }
+    th[aria-sort="ascending"] .sort-button::after { border-color:var(--answer-edge); transform:translateY(.12rem) rotate(225deg); }
+    th[aria-sort="descending"] .sort-button::after { border-color:var(--answer-edge); transform:translateY(-.12rem) rotate(45deg); }
     .sort-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:.5rem 0; }
     .sort-controls label { color:var(--muted); font-size:.85rem; font-weight:700; }
-    .sort-controls select,.sort-controls button { min-height:2.3rem; border:1px solid var(--border); border-radius:.45rem; padding:.35rem .6rem; color:var(--text); background:var(--input-bg); font:inherit; }
+    .sort-controls select,.sort-controls button { min-height:2.5rem; border:1px solid var(--border); border-radius:.55rem; padding:.4rem .7rem; color:var(--text); background:var(--input-bg); font:inherit; }
     .overview-table .data-table { table-layout:fixed; }
     .overview-table .data-table th:first-child { width:25%; }
+    .table-city-select { max-width:100%; padding:0; border:0; color:var(--answer-edge); background:transparent; font:inherit; font-weight:700; text-align:left; text-decoration:underline; text-decoration-color:transparent; text-underline-offset:.16em; cursor:pointer; }
+    .table-city-select:hover { text-decoration-color:currentColor; }
     .question { margin:1.5rem 0; padding:clamp(1.1rem,3vw,1.9rem); border:1px solid var(--border); border-radius:1.15rem; background:var(--surface); box-shadow:0 10px 30px rgb(26 47 54 / .04); scroll-margin-top:1rem; }
     .q-heading { display:flex; align-items:baseline; gap:.7rem; }
     .q-number { flex:0 0 auto; color:var(--answer-edge); font-weight:800; letter-spacing:.04em; }
@@ -96,8 +105,15 @@
     .controls { display:flex; flex-wrap:wrap; gap:.75rem 1rem; margin:1rem 0; padding:1rem; border:1px solid var(--border); border-radius:.7rem; background:var(--page); }
     .control { display:flex; flex:1 1 12rem; flex-direction:column; gap:.3rem; min-width:10rem; }
     .control label { font-size:.85rem; font-weight:700; }
-    .control input, .control select { min-height:2.6rem; padding:.45rem .65rem; }
+    .control input, .control select { min-height:2.75rem; padding:.5rem .7rem; border-radius:.6rem; }
     .control input:not([type=range]), .control select { width:100%; max-width:100%; min-width:0; }
+    .control input:not([type=range]),.control select { border:1px solid var(--border); background-color:var(--input-bg); color:var(--text); font:inherit; box-shadow:0 1px 1px rgb(24 44 56 / .035); }
+    .control input:hover,.control select:hover,.sort-controls select:hover { border-color:var(--answer-edge); }
+    .control select { padding-right:2rem; }
+    .dual-range input[type=range] { cursor:pointer; }
+    .dual-range input[type=range]::-webkit-slider-thumb { width:1rem; height:1rem; border:2px solid var(--surface); border-radius:50%; background:var(--answer-edge); box-shadow:0 0 0 1px var(--answer-edge); }
+    .dual-range input[type=range]::-moz-range-thumb { width:.8rem; height:.8rem; border:2px solid var(--surface); border-radius:50%; background:var(--answer-edge); box-shadow:0 0 0 1px var(--answer-edge); }
+    .answer-city { color:var(--median); font-weight:800; }
     .chart-legend { display:flex; flex-wrap:wrap; gap:.5rem 1rem; margin:.65rem 0; color:var(--muted); font-size:.88rem; }
     .legend-key { display:inline-flex; align-items:center; gap:.4rem; }
     .swatch { width:.78rem; height:.78rem; display:inline-block; border-radius:2px; background:var(--bar); }
@@ -114,6 +130,8 @@
     .city-label { fill:var(--chart-label); font-size:13px; }
     .value-label { fill:var(--text); font-size:12px; font-weight:650; }
     .bar-main { fill:var(--bar); }
+    .bar-highlight { fill:var(--median); }
+    .bar-highlight:hover { filter:brightness(1.12); }
     .bar-main:hover { fill:var(--bar-hover); }
     .bar-mean { fill:var(--mean); }
     .bar-median { fill:var(--median); }
@@ -242,14 +260,14 @@
       <div class="overview-table" id="overview-results">
         <h3>Filtered city results</h3>
         <p class="method">Click a column heading to sort. City rows reflect the selected map/location and shared filters.</p>
-        <div class="sort-controls"><label for="overview-sort">Sort by</label><select id="overview-sort"><option value="city">City</option><option value="campus">Campus area</option><option value="count">Sales</option><option value="median">Median price</option><option value="distance">Median miles</option></select><button id="overview-sort-direction" type="button">Ascending</button></div>
+        <div class="sort-controls"><label for="overview-sort">Sort by</label><select id="overview-sort"><option value="city">City</option><option value="campus">Campus area</option><option value="count">Sales</option><option value="median">Median price</option><option value="distance">Median miles</option></select><button id="overview-sort-direction" class="sort-direction" type="button">Ascending</button></div>
         <div class="data-table-wrap"><table id="overview-table" class="data-table">
           <thead><tr>
-            <th scope="col" data-sort="city" aria-sort="ascending"><button class="sort-button" type="button">City ↑</button></th>
-            <th scope="col" data-sort="campus" aria-sort="none"><button class="sort-button" type="button">Campus area</button></th>
-            <th scope="col" data-sort="count" aria-sort="none" class="num"><button class="sort-button" type="button">Sales</button></th>
-            <th scope="col" data-sort="median" aria-sort="none" class="num"><button class="sort-button" type="button">Median price</button></th>
-            <th scope="col" data-sort="distance" aria-sort="none" class="num"><button class="sort-button" type="button">Median miles</button></th>
+            <th scope="col" data-sort="city" aria-sort="ascending"><button class="sort-button" data-label="City" type="button">City</button></th>
+            <th scope="col" data-sort="campus" aria-sort="none"><button class="sort-button" data-label="Campus area" type="button">Campus area</button></th>
+            <th scope="col" data-sort="count" aria-sort="none" class="num"><button class="sort-button" data-label="Sales" type="button">Sales</button></th>
+            <th scope="col" data-sort="median" aria-sort="none" class="num"><button class="sort-button" data-label="Median price" type="button">Median price</button></th>
+            <th scope="col" data-sort="distance" aria-sort="none" class="num"><button class="sort-button" data-label="Median miles" type="button">Median miles</button></th>
           </tr></thead><tbody id="overview-table-body"></tbody>
         </table></div>
       </div>
