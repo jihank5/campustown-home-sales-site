@@ -6,40 +6,94 @@
   <title>Home sale prices in college towns</title>
   <link rel="icon" href="data:,">
   <style>
-    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172b3a; background: #f6f8f7; }
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      --page: #f6f8f7;
+      --text: #172b3a;
+      --muted: #526472;
+      --surface: #fff;
+      --border: #dce4e1;
+      --rule: #e5ebe8;
+      --grid: #e5ebe8;
+      --answer: #e9f1ee;
+      --answer-edge: #26745d;
+      --bar: #26745d;
+      --bar-hover: #164f40;
+      --chart-label: #263b47;
+      --mean: #26745d;
+      --median: #b65c18;
+      --error: #9a2d20;
+      color: var(--text);
+      background: var(--page);
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --page: #111a20;
+      --text: #e8eff2;
+      --muted: #b2c1ca;
+      --surface: #1b282f;
+      --border: #3a4a53;
+      --rule: #33434b;
+      --grid: #40515b;
+      --answer: #203a36;
+      --answer-edge: #69c4a2;
+      --bar: #58bd98;
+      --bar-hover: #83d7b6;
+      --chart-label: #e0e9ed;
+      --mean: #6ed0aa;
+      --median: #ffbd78;
+      --error: #ff9c91;
+    }
     * { box-sizing: border-box; }
     body { max-width: 78rem; margin: 0 auto; padding: 2.5rem 1.25rem; line-height: 1.5; }
     h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.25rem); letter-spacing: -.04em; }
+    .page-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .theme-toggle { flex: 0 0 auto; padding: .6rem .85rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface); color: var(--text); font: inherit; font-size: .95rem; font-weight: 650; cursor: pointer; }
+    .theme-toggle:hover { border-color: var(--answer-edge); }
+    .theme-toggle:focus-visible { outline: 3px solid var(--median); outline-offset: 3px; }
     h2 { margin: 0 0 .5rem; font-size: 1.5rem; }
     h3 { margin: 1.5rem 0 .5rem; }
-    .intro { max-width: 48rem; color: #526472; font-size: 1.08rem; }
+    .intro { max-width: 48rem; color: var(--muted); font-size: 1.08rem; }
     section { margin-top: 2.5rem; }
-    .answer { max-width: 56rem; padding: 1rem 1.15rem; background: #e9f1ee; border-left: 4px solid #26745d; border-radius: .25rem; }
-    .chart-wrap { margin: 1.25rem 0; padding: 1.25rem; background: white; border: 1px solid #dce4e1; border-radius: .75rem; }
+    .answer { max-width: 56rem; padding: 1rem 1.15rem; background: var(--answer); border-left: 4px solid var(--answer-edge); border-radius: .25rem; }
+    .chart-wrap { margin: 1.25rem 0; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; }
     svg { display: block; width: 100%; height: auto; overflow: visible; }
-    .axis { fill: #586a75; font-size: 12px; }
-    .grid { stroke: #e5ebe8; stroke-width: 1; }
-    .bar { fill: #26745d; }
-    .city-label { fill: #263b47; font-size: 13px; }
-    .value-label { fill: #172b3a; font-size: 12px; font-weight: 650; }
-    .legend { display: flex; gap: 1.25rem; flex-wrap: wrap; color: #526472; font-size: .9rem; }
+    .axis { fill: var(--muted); font-size: 12px; }
+    .grid { stroke: var(--grid); stroke-width: 1; }
+    .bar { fill: var(--bar); }
+    .bar:hover { fill: var(--bar-hover); }
+    .mean-range { stroke: var(--mean); stroke-width: 10; stroke-linecap: round; }
+    .median-dot { fill: var(--median); stroke: var(--surface); stroke-width: 1.5; }
+    .city-label { fill: var(--chart-label); font-size: 13px; }
+    .value-label { fill: var(--text); font-size: 12px; font-weight: 650; }
+    .legend { display: flex; gap: 1.25rem; flex-wrap: wrap; color: var(--muted); font-size: .9rem; }
     .legend span { display: inline-flex; align-items: center; gap: .45rem; }
-    .legend i { width: .8rem; height: .8rem; display: inline-block; background: #26745d; }
-    .legend .median-key { background: #b65c18; border-radius: 50%; }
-    .table-wrap { overflow-x: auto; background: white; border: 1px solid #dce4e1; border-radius: .75rem; }
+    .legend i { width: .8rem; height: .8rem; display: inline-block; background: var(--mean); }
+    .legend .median-key { background: var(--median); border-radius: 50%; }
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; }
     table { width: 100%; border-collapse: collapse; text-align: left; }
-    th, td { padding: .7rem 1rem; border-bottom: 1px solid #e5ebe8; }
-    th { color: #526472; font-size: .85rem; }
+    th, td { padding: .7rem 1rem; border-bottom: 1px solid var(--rule); }
+    th { color: var(--muted); font-size: .85rem; }
     td.price, th.price { text-align: right; font-variant-numeric: tabular-nums; }
     tbody tr:last-child td { border-bottom: 0; }
-    footer { margin-top: 2.5rem; color: #526472; font-size: .9rem; }
-    .error { color: #9a2d20; }
-    @media (max-width: 560px) { body { padding: 1.5rem .75rem; } .chart-wrap { padding: .75rem; } th, td { padding: .6rem .5rem; } }
+    footer { margin-top: 2.5rem; color: var(--muted); font-size: .9rem; }
+    .error { color: var(--error); }
+    @media (max-width: 560px) { body { padding: 1.5rem .75rem; } .page-header { align-items: flex-start; flex-direction: column; } .theme-toggle { align-self: flex-end; } .chart-wrap { padding: .75rem; } th, td { padding: .6rem .5rem; } }
   </style>
+  <script>
+    try {
+      const savedTheme = localStorage.getItem('home-sales-theme');
+      if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
+    } catch {}
+  </script>
 </head>
 <body>
   <main>
-    <h1>Home sale prices in college towns</h1>
+    <header class="page-header">
+      <h1>Home sale prices in college towns</h1>
+      <button id="theme-toggle" class="theme-toggle" type="button">Use dark mode</button>
+    </header>
     <p class="intro">Two views of sale prices across the 18 cities in the dataset. Cities are grouped by city and state.</p>
 
     <section aria-labelledby="q1-heading">
@@ -156,8 +210,8 @@
       rows.forEach((town, i) => {
         const y = top + i * rowHeight, xMedian = xFor(town.median), xMean = xFor(town.mean);
         svg.append(svgElement('text', { x: left - 10, y: y + 18, 'text-anchor': 'end', class: 'city-label' }, town.label));
-        svg.append(svgElement('line', { x1: xMedian, y1: y + 13, x2: xMean, y2: y + 13, stroke: '#26745d', 'stroke-width': 10, 'stroke-linecap': 'round' }));
-        svg.append(svgElement('circle', { cx: xMedian, cy: y + 13, r: 6, fill: '#b65c18', stroke: 'white', 'stroke-width': 1.5 }));
+        svg.append(svgElement('line', { x1: xMedian, y1: y + 13, x2: xMean, y2: y + 13, class: 'mean-range' }));
+        svg.append(svgElement('circle', { cx: xMedian, cy: y + 13, r: 6, class: 'median-dot' }));
       });
     }
 
@@ -171,6 +225,19 @@
       });
       body.append(tr);
     }
+
+    const themeToggle = document.querySelector('#theme-toggle');
+    function updateThemeToggle() {
+      const isDark = document.documentElement.dataset.theme === 'dark';
+      themeToggle.textContent = `Use ${isDark ? 'light' : 'dark'} mode`;
+    }
+    updateThemeToggle();
+    themeToggle.addEventListener('click', () => {
+      const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = theme;
+      try { localStorage.setItem('home-sales-theme', theme); } catch {}
+      updateThemeToggle();
+    });
 
     fetch('data/college_town_home_sales.csv')
       .then(response => { if (!response.ok) throw new Error(`Could not load sales data (${response.status})`); return response.text(); })
