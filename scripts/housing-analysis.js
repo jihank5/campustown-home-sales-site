@@ -130,6 +130,7 @@
       values.forEach((value, index) => {
         const td = document.createElement('td');
         td.textContent = value;
+        td.dataset.label = headings[index];
         if (index > 0) td.className = 'num';
         tr.append(td);
       });
@@ -412,8 +413,249 @@
     select.disabled = values.length === 0;
   }
 
+  function option(select, value, label, group = null) {
+    const item = document.createElement('option');
+    item.value = String(value); item.textContent = label;
+    (group || select).append(item);
+    return item;
+  }
+
+  function drawCityMap(svg, cityLocations, filteredRows, locationSelect) {
+    const targetId = svg.id;
+    const width = 860, height = 470, left = 70, right = 24, top = 24, bottom = 52;
+    const west = -126, east = -66, south = 24, north = 50;
+    const plotWidth = width - left - right, plotHeight = height - top - bottom;
+    const x = longitude => left + (longitude - west) / (east - west) * plotWidth;
+    const y = latitude => top + (north - latitude) / (north - south) * plotHeight;
+    const chart = chartStart(targetId, width, height);
+    chart.classList.add('map-svg');
+    chart.append(svgEl('rect', { x: 0, y: 0, width, height, rx: 10, fill: 'var(--map-bg)' }));
+    [-120,-110,-100,-90,-80,-70].forEach(longitude => {
+      chart.append(svgEl('line', { x1:x(longitude), y1:top, x2:x(longitude), y2:height-bottom, class:'map-grid-line' }));
+      chartText(chart, x(longitude), height - 24, `${Math.abs(longitude)}°W`, 'axis-text');
+    });
+    [25,30,35,40,45,50].forEach(latitude => {
+      chart.append(svgEl('line', { x1:left, y1:y(latitude), x2:width-right, y2:y(latitude), class:'map-grid-line' }));
+      chartText(chart, left - 10, y(latitude) + 4, `${latitude}°N`, 'axis-text', 'end');
+    });
+
+    // A schematic mainland outline provides geographic context; all city markers use CSV medians.
+    const outline = [[-124.7,48.5],[-124.2,42],[-122.8,40],[-122,38],[-120,37],[-119,35],[-117,34],[-116,32.5],[-114.7,32.7],[-111,31.3],[-109,31.3],[-108,31.8],[-106.5,31.8],[-104.5,29.8],[-102.5,29.5],[-100,29],[-98,26],[-97,26],[-96,28],[-94,29],[-92,29],[-90,29],[-89,30.2],[-87,30.3],[-85,30],[-83,29.8],[-81,25],[-80.2,25],[-80,28],[-80.5,30.5],[-81,32],[-79,33],[-78.5,34],[-77,35],[-76,37],[-75,38],[-74.5,40],[-73.5,41],[-72,41.5],[-71.5,42],[-70.2,43],[-69.8,45],[-71,45.2],[-73,45],[-75,44],[-77,43],[-79,43],[-80.5,42],[-82,41.7],[-83,41.8],[-84.5,41.8],[-86.6,42],[-88,45],[-90,47],[-92,48],[-95,49],[-100,49],[-105,49],[-110,49],[-115,49],[-120,49],[-124.7,48.5]];
+    const d = outline.map(([longitude, latitude], index) => `${index ? 'L' : 'M'} ${x(longitude)} ${y(latitude)}`).join(' ') + ' Z';
+    chart.append(svgEl('path', { d, class:'map-land' }));
+
+    const salesByCity = groupBy(filteredRows, row => row.label);
+    const maxCount = Math.max(1, ...[...salesByCity.values()].map(rows => rows.length));
+    const selectedLocation = locationSelect.value;
+    cityLocations.forEach(city => {
+      const count = salesByCity.get(city.label)?.length || 0;
+      const point = svgEl('circle', {
+        cx:x(city.longitude), cy:y(city.latitude), r:5 + 7 * Math.sqrt(count / maxCount),
+        class:`map-city-point${selectedLocation === `city|${city.label}` || selectedLocation === `campus|${city.campus}` ? ' selected' : ''}`,
+        tabindex:0, role:'button', 'aria-label':`${city.label}, ${city.campus}; ${integer.format(count)} matching sales`,
+        'data-city':city.label
+      });
+      addTitle(point, `${city.label}\nCampus area: ${city.campus}\nMedian sales location: ${city.latitude.toFixed(4)}°N, ${Math.abs(city.longitude).toFixed(4)}°W\nMatching sales under the shared filters: ${integer.format(count)}\nSelect to filter the overview to this city.`);
+      const selectCity = () => { locationSelect.value = `city|${city.label}`; locationSelect.dispatchEvent(new Event('change', { bubbles:true })); };
+      point.addEventListener('click', selectCity);
+      point.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectCity(); } });
+      chart.append(point);
+    });
+    chartText(chart, left + plotWidth/2, height - 3, 'Longitude', 'axis-title');
+  }
+
+  function setupOverview({ allRows, validRows, cities, campuses }) {
+    const locationSelect = document.getElementById('global-location');
+    const yearSelect = document.getElementById('global-year');
+    const bedsSelect = document.getElementById('global-beds');
+    const priceMin = document.getElementById('global-price-min'), priceMax = document.getElementById('global-price-max');
+    const distanceMin = document.getElementById('global-distance-min'), distanceMax = document.getElementById('global-distance-max');
+    const distanceMinSlider = document.getElementById('global-distance-min-slider'), distanceMaxSlider = document.getElementById('global-distance-max-slider');
+    const featureFields = { garage:'garage', basement:'basement', fireplace:'fireplace' };
+    const featureSelects = Object.fromEntries(Object.keys(featureFields).map(key => [key, document.getElementById(`global-${key}`)]));
+    const cityA = document.getElementById('compare-city-a'), cityB = document.getElementById('compare-city-b');
+    const sortSelect = document.getElementById('overview-sort'), sortDirectionButton = document.getElementById('overview-sort-direction');
+    const distanceValues = allRows.map(row => row.miles).filter(value => value !== null);
+    const distanceDomainMin = Math.min(...distanceValues), distanceDomainMax = Math.max(...distanceValues);
+    const years = uniqueSorted(allRows.map(row => row.saleDate?.year).filter(value => value !== undefined), true);
+    const bedroomValues = uniqueSorted(allRows.map(row => row.beds).filter(value => value !== null), true);
+    const cityMetadata = [...groupBy(allRows.filter(row => row.latitude !== null && row.longitude !== null), row => row.label)].map(([label, rows]) => ({
+      label, campus:rows[0].university, latitude:median(rows.map(row => row.latitude)), longitude:median(rows.map(row => row.longitude))
+    })).sort(byName);
+    let sortKey = 'city', sortDirection = 1;
+
+    locationSelect.replaceChildren();
+    option(locationSelect, 'all', 'All locations');
+    const campusGroup = document.createElement('optgroup'); campusGroup.label = 'Campus areas';
+    campuses.forEach(value => option(locationSelect, `campus|${value}`, value, campusGroup)); locationSelect.append(campusGroup);
+    const cityGroup = document.createElement('optgroup'); cityGroup.label = 'Cities';
+    cities.forEach(value => option(locationSelect, `city|${value}`, value, cityGroup)); locationSelect.append(cityGroup);
+    yearSelect.replaceChildren(); option(yearSelect, 'all', 'All sale years'); years.forEach(value => option(yearSelect, value, String(value)));
+    bedsSelect.replaceChildren(); option(bedsSelect, 'all', 'Any bedroom count'); bedroomValues.forEach(value => option(bedsSelect, value, `${integer.format(value)} ${value === 1 ? 'bedroom' : 'bedrooms'}`));
+    populateSelect(cityA, cities); populateSelect(cityB, cities);
+    if (cities[0]) cityA.value = cities[0]; if (cities[1]) cityB.value = cities[1];
+
+    [distanceMinSlider,distanceMaxSlider].forEach(slider => { slider.min=distanceDomainMin; slider.max=distanceDomainMax; slider.step='0.1'; });
+    [distanceMin,distanceMax].forEach(input => { input.min=distanceDomainMin; input.max=distanceDomainMax; input.step='0.1'; });
+    distanceMin.value=distanceDomainMin; distanceMax.value=distanceDomainMax;
+
+    function allowed(select, value, fallback) { return [...select.options].some(item => item.value === String(value)) ? String(value) : fallback; }
+    function clampDistance(value, fallback) {
+      const parsed=number(value);
+      return parsed === null ? fallback : Math.max(distanceDomainMin, Math.min(distanceDomainMax, parsed));
+    }
+    function loadUrlState() {
+      const params = new URLSearchParams(location.search);
+      locationSelect.value = allowed(locationSelect, params.get('loc') || 'all', 'all');
+      yearSelect.value = allowed(yearSelect, params.get('year') || 'all', 'all');
+      bedsSelect.value = allowed(bedsSelect, params.get('beds') || 'all', 'all');
+      priceMin.value = params.has('pmin') ? params.get('pmin') : VALID_MIN;
+      priceMax.value = params.has('pmax') ? params.get('pmax') : VALID_MAX;
+      distanceMin.value = clampDistance(params.get('dmin'), distanceDomainMin);
+      distanceMax.value = clampDistance(params.get('dmax'), distanceDomainMax);
+      if (number(distanceMin.value) > number(distanceMax.value)) distanceMin.value = distanceMax.value;
+      Object.values(featureSelects).forEach(select => { select.value = allowed(select, params.get(select.id.replace('global-','')) || 'any', 'any'); });
+      if (params.has('ca')) cityA.value = allowed(cityA, params.get('ca'), cityA.value);
+      if (params.has('cb')) cityB.value = allowed(cityB, params.get('cb'), cityB.value);
+      distanceMinSlider.value = distanceMin.value; distanceMaxSlider.value = distanceMax.value;
+    }
+
+    function syncDistance(source) {
+      let low=number(distanceMin.value), high=number(distanceMax.value);
+      if (source === distanceMinSlider) low=number(distanceMinSlider.value);
+      if (source === distanceMaxSlider) high=number(distanceMaxSlider.value);
+      low=clampDistance(low,distanceDomainMin); high=clampDistance(high,distanceDomainMax);
+      if (low > high) { if (source === distanceMinSlider || source === distanceMin) high=low; else low=high; }
+      distanceMin.value=low; distanceMax.value=high; distanceMinSlider.value=low; distanceMaxSlider.value=high;
+    }
+
+    function writeUrl() {
+      const params = new URLSearchParams({
+        loc:locationSelect.value, year:yearSelect.value, beds:bedsSelect.value,
+        pmin:priceMin.value, pmax:priceMax.value, dmin:distanceMin.value, dmax:distanceMax.value,
+        garage:featureSelects.garage.value, basement:featureSelects.basement.value, fireplace:featureSelects.fireplace.value,
+        ca:cityA.value, cb:cityB.value
+      });
+      history.replaceState(null,'',`${location.pathname}?${params.toString()}${location.hash}`);
+    }
+
+    function filterRows(includeLocation) {
+      const lowPrice=number(priceMin.value), highPrice=number(priceMax.value);
+      const lowDistance=number(distanceMin.value), highDistance=number(distanceMax.value);
+      if (lowPrice === null || highPrice === null || lowPrice > highPrice || lowDistance === null || highDistance === null) return [];
+      const selectedLocation=locationSelect.value, selectedYear=yearSelect.value, selectedBeds=bedsSelect.value;
+      return validRows.filter(row => {
+        if (row.price < lowPrice || row.price > highPrice) return false;
+        if (selectedYear !== 'all' && row.saleDate?.year !== Number(selectedYear)) return false;
+        if (selectedBeds !== 'all' && row.beds !== Number(selectedBeds)) return false;
+        if (row.miles === null || row.miles < lowDistance || row.miles > highDistance) return false;
+        for (const [key,field] of Object.entries(featureFields)) {
+          const wanted=featureSelects[key].value;
+          if (wanted === 'unknown' && row[field] !== null) return false;
+          if ((wanted === '0' || wanted === '1') && row[field] !== Number(wanted)) return false;
+        }
+        if (includeLocation && selectedLocation !== 'all') {
+          const [type,value]=selectedLocation.split('|');
+          if (type === 'city' && row.label !== value) return false;
+          if (type === 'campus' && row.university !== value) return false;
+        }
+        return true;
+      });
+    }
+
+    function makeCityStats(rows) {
+      return [...groupBy(rows,row=>row.label)].map(([label,group])=>({
+        label,campus:group[0].university,count:group.length,medianPrice:median(group.map(row=>row.price)),
+        medianMiles:median(group.filter(row=>row.miles!==null).map(row=>row.miles))
+      }));
+    }
+
+    function renderOverviewTable(rows) {
+      const tbody=document.getElementById('overview-table-body'); tbody.replaceChildren();
+      const keys={city:'label',campus:'campus',count:'count',median:'medianPrice',distance:'medianMiles'};
+      const sorted=[...rows].sort((a,b)=>{
+        const av=a[keys[sortKey]],bv=b[keys[sortKey]];
+        if (av===null || av===undefined) return bv===null || bv===undefined ? a.label.localeCompare(b.label) : 1;
+        if (bv===null || bv===undefined) return -1;
+        const result=typeof av==='string' ? av.localeCompare(bv) : av-bv;
+        return result*sortDirection;
+      });
+      sorted.forEach(row=>{
+        const tr=document.createElement('tr');
+        const values=[row.label,row.campus,integer.format(row.count),currency.format(row.medianPrice),row.medianMiles===null?'n/a':`${decimal.format(row.medianMiles)} mi`];
+        values.forEach((value,index)=>{
+          const td=document.createElement('td');td.dataset.label=['City','Campus area','Sales','Median price','Median miles'][index];
+          if(index===0){const button=document.createElement('button');button.type='button';button.className='sort-button table-city-select';button.textContent=value;button.addEventListener('click',()=>{locationSelect.value=`city|${row.label}`;updateOverview();});td.append(button);}
+          else td.textContent=value;
+          if(index>1)td.classList.add('num');tr.append(td);
+        });tbody.append(tr);
+      });
+      document.querySelectorAll('#overview-table thead th').forEach(th=>{
+        const active=th.dataset.sort===sortKey;th.setAttribute('aria-sort',active?(sortDirection===1?'ascending':'descending'):'none');
+        const button=th.querySelector('button');const base=button.textContent.replace(/[ ↑↓]$/,'');button.textContent=active?`${base} ${sortDirection===1?'↑':'↓'}`:base;
+      });
+      sortSelect.value=sortKey;
+      sortDirectionButton.textContent=sortDirection===1?'Ascending':'Descending';
+    }
+
+    function renderComparison(rows) {
+      const grouped=groupBy(rows,row=>row.label);
+      [[cityA,'compare-result-a'],[cityB,'compare-result-b']].forEach(([select,id])=>{
+        const matches=grouped.get(select.value)||[];const medPrice=median(matches.map(row=>row.price));
+        const result=document.getElementById(id);result.replaceChildren();
+        for(const [label,value] of [['Matching sales',integer.format(matches.length)],['Median sale price',medPrice===null?'No match':currency.format(medPrice)]]){
+          const item=document.createElement('div'),term=document.createElement('span'),data=document.createElement('strong');term.textContent=label;data.textContent=value;item.append(term,data);result.append(item);
+        }
+      });
+    }
+
+    function updateOverview(updateAddress=true) {
+      const filtered=filterRows(true), comparisonRows=filterRows(false);
+      const days=filtered.filter(row=>row.daysOnMarket!==null).map(row=>row.daysOnMarket);
+      document.getElementById('overview-count').textContent=integer.format(filtered.length);
+      document.getElementById('overview-median').textContent=filtered.length?currency.format(median(filtered.map(row=>row.price))):'No matching sales';
+      document.getElementById('overview-days').textContent=days.length?`${decimal.format(median(days))} days`:'No usable date pairs';
+      renderOverviewTable(makeCityStats(filtered));
+      renderComparison(comparisonRows);
+      drawCityMap(document.getElementById('city-map'),cityMetadata,filtered,locationSelect);
+      if(updateAddress)writeUrl();
+    }
+
+    function resetFilters() {
+      locationSelect.value='all';yearSelect.value='all';bedsSelect.value='all';
+      priceMin.value=VALID_MIN;priceMax.value=VALID_MAX;
+      distanceMin.value=distanceDomainMin;distanceMax.value=distanceDomainMax;
+      distanceMinSlider.value=distanceDomainMin;distanceMaxSlider.value=distanceDomainMax;
+      Object.values(featureSelects).forEach(select=>select.value='any');
+      cityA.value=cities[0]||'';cityB.value=cities[1]||cities[0]||'';updateOverview();
+    }
+
+    loadUrlState();
+    [locationSelect,yearSelect,bedsSelect,priceMin,priceMax,...Object.values(featureSelects),cityA,cityB].forEach(control=>control.addEventListener('input',()=>updateOverview()));
+    [locationSelect,yearSelect,bedsSelect,...Object.values(featureSelects),cityA,cityB].forEach(control=>control.addEventListener('change',()=>updateOverview()));
+    [priceMin,priceMax].forEach(control=>control.addEventListener('change',()=>updateOverview()));
+    distanceMin.addEventListener('input',()=>{syncDistance(distanceMin);updateOverview();});
+    distanceMax.addEventListener('input',()=>{syncDistance(distanceMax);updateOverview();});
+    distanceMinSlider.addEventListener('input',()=>{syncDistance(distanceMinSlider);updateOverview();});
+    distanceMaxSlider.addEventListener('input',()=>{syncDistance(distanceMaxSlider);updateOverview();});
+    document.getElementById('reset-global-filters').addEventListener('click',resetFilters);
+    document.getElementById('copy-filter-link').addEventListener('click',async()=>{
+      const status=document.getElementById('share-status');
+      try { await navigator.clipboard.writeText(location.href);status.textContent='Link copied.'; }
+      catch { status.textContent='Copy the current address to share these filters.'; }
+    });
+    document.querySelectorAll('#overview-table th[data-sort]').forEach(th=>th.addEventListener('click',()=>{
+      if(sortKey===th.dataset.sort)sortDirection*=-1;else{sortKey=th.dataset.sort;sortDirection=1;}updateOverview(false);
+    }));
+    sortSelect.addEventListener('change',()=>{if(sortKey===sortSelect.value)sortDirection*=-1;else{sortKey=sortSelect.value;sortDirection=1;}updateOverview(false);});
+    sortDirectionButton.addEventListener('click',()=>{sortDirection*=-1;updateOverview(false);});
+    addEventListener('popstate',()=>{loadUrlState();updateOverview(false);});
+    updateOverview();
+  }
+
   function render(data) {
     const { allRows, priceRows, validRows, cities, campuses } = data;
+    setupOverview({ allRows, validRows, cities, campuses });
 
     // Q1: fixed median price scope.
     const q1 = [...groupBy(validRows, row => row.label)].map(([label, rows]) => ({ label, value: median(rows.map(row => row.price)), count: rows.length })).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
@@ -581,7 +823,10 @@
           listingId: fields[index.listing_id], city, state, label: `${city}, ${state}`,
           university: fields[index.university], price: number(fields[index.sale_price]),
           beds: number(fields[index.beds]), tax: number(fields[index.tax_annual_amount]),
-          miles: number(fields[index.miles_to_campus]), listDate, contractDate, saleDate,
+          miles: number(fields[index.miles_to_campus]), latitude: number(fields[index.latitude]), longitude: number(fields[index.longitude]),
+          livingArea: number(fields[index.living_area_sqft]), yearBuilt: number(fields[index.year_built]),
+          garage: number(fields[index.has_garage]), basement: number(fields[index.has_basement]), fireplace: number(fields[index.has_fireplace]),
+          listDate, contractDate, saleDate,
           daysOnMarket: listDate && contractDate ? (contractDate.epoch - listDate.epoch) / 86400000 : null
         };
       });
