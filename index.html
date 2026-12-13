@@ -3,284 +3,201 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Home sale prices in college towns</title>
+  <title>Housing Market Analysis | College Town Sales</title>
   <link rel="icon" href="data:,">
   <style>
     :root {
       color-scheme: light;
       font-family: system-ui, sans-serif;
-      --page: #f6f8f7;
-      --text: #172b3a;
-      --muted: #526472;
-      --surface: #fff;
-      --border: #dce4e1;
-      --rule: #e5ebe8;
-      --grid: #e5ebe8;
-      --answer: #e9f1ee;
-      --answer-edge: #26745d;
-      --bar: #26745d;
-      --bar-hover: #164f40;
-      --chart-label: #263b47;
-      --mean: #26745d;
-      --median: #b65c18;
-      --error: #9a2d20;
-      color: var(--text);
-      background: var(--page);
+      --page: #f6f8f7; --text: #172b3a; --muted: #526472; --surface: #fff;
+      --border: #dce4e1; --rule: #e5ebe8; --grid: #e5ebe8; --answer: #e9f1ee;
+      --answer-edge: #26745d; --bar: #26745d; --bar-hover: #164f40;
+      --chart-label: #263b47; --mean: #26745d; --median: #b65c18;
+      --increase: #26745d; --decrease: #b34d47; --neutral: #697b86;
+      --error: #9a2d20; --input-bg: #fff;
+      color: var(--text); background: var(--page);
     }
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --page: #111a20;
-      --text: #e8eff2;
-      --muted: #b2c1ca;
-      --surface: #1b282f;
-      --border: #3a4a53;
-      --rule: #33434b;
-      --grid: #40515b;
-      --answer: #203a36;
-      --answer-edge: #69c4a2;
-      --bar: #58bd98;
-      --bar-hover: #83d7b6;
-      --chart-label: #e0e9ed;
-      --mean: #6ed0aa;
-      --median: #ffbd78;
-      --error: #ff9c91;
+      --page: #111a20; --text: #e8eff2; --muted: #b2c1ca; --surface: #1b282f;
+      --border: #3a4a53; --rule: #33434b; --grid: #40515b; --answer: #203a36;
+      --answer-edge: #69c4a2; --bar: #58bd98; --bar-hover: #83d7b6;
+      --chart-label: #e0e9ed; --mean: #6ed0aa; --median: #ffbd78;
+      --increase: #6ed0aa; --decrease: #ff958c; --neutral: #a6b4bc;
+      --error: #ff9c91; --input-bg: #152127;
     }
     * { box-sizing: border-box; }
-    body { max-width: 78rem; margin: 0 auto; padding: 2.5rem 1.25rem; line-height: 1.5; }
-    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.25rem); letter-spacing: -.04em; }
-    .page-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-    .theme-toggle { flex: 0 0 auto; padding: .6rem .85rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface); color: var(--text); font: inherit; font-size: .95rem; font-weight: 650; cursor: pointer; }
-    .theme-toggle:hover { border-color: var(--answer-edge); }
-    .theme-toggle:focus-visible { outline: 3px solid var(--median); outline-offset: 3px; }
-    h2 { margin: 0 0 .5rem; font-size: 1.5rem; }
-    h3 { margin: 1.5rem 0 .5rem; }
-    .intro { max-width: 48rem; color: var(--muted); font-size: 1.08rem; }
-    section { margin-top: 2.5rem; }
-    .answer { max-width: 56rem; padding: 1rem 1.15rem; background: var(--answer); border-left: 4px solid var(--answer-edge); border-radius: .25rem; }
-    .chart-wrap { margin: 1.25rem 0; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; }
-    svg { display: block; width: 100%; height: auto; overflow: visible; }
-    .axis { fill: var(--muted); font-size: 12px; }
-    .grid { stroke: var(--grid); stroke-width: 1; }
-    .bar { fill: var(--bar); }
-    .bar:hover { fill: var(--bar-hover); }
-    .mean-range { stroke: var(--mean); stroke-width: 10; stroke-linecap: round; }
-    .median-dot { fill: var(--median); stroke: var(--surface); stroke-width: 1.5; }
-    .city-label { fill: var(--chart-label); font-size: 13px; }
-    .value-label { fill: var(--text); font-size: 12px; font-weight: 650; }
-    .legend { display: flex; gap: 1.25rem; flex-wrap: wrap; color: var(--muted); font-size: .9rem; }
-    .legend span { display: inline-flex; align-items: center; gap: .45rem; }
-    .legend i { width: .8rem; height: .8rem; display: inline-block; background: var(--mean); }
-    .legend .median-key { background: var(--median); border-radius: 50%; }
-    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; }
-    table { width: 100%; border-collapse: collapse; text-align: left; }
-    th, td { padding: .7rem 1rem; border-bottom: 1px solid var(--rule); }
-    th { color: var(--muted); font-size: .85rem; }
-    td.price, th.price { text-align: right; font-variant-numeric: tabular-nums; }
-    tbody tr:last-child td { border-bottom: 0; }
-    footer { margin-top: 2.5rem; color: var(--muted); font-size: .9rem; }
-    .error { color: var(--error); }
-    @media (max-width: 560px) { body { padding: 1.5rem .75rem; } .page-header { align-items: flex-start; flex-direction: column; } .theme-toggle { align-self: flex-end; } .chart-wrap { padding: .75rem; } th, td { padding: .6rem .5rem; } }
+    body { max-width: 86rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; line-height: 1.5; }
+    .masthead { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+    h1 { margin:0; font-size:clamp(2rem,5vw,3.1rem); letter-spacing:-.04em; }
+    .theme-toggle, .control input, .control select { border:1px solid var(--border); border-radius:.5rem; background:var(--input-bg); color:var(--text); font:inherit; }
+    .theme-toggle { flex:0 0 auto; padding:.6rem .85rem; background:var(--surface); font-size:.92rem; font-weight:650; cursor:pointer; }
+    .theme-toggle:hover { border-color:var(--answer-edge); }
+    :focus-visible { outline:3px solid var(--median); outline-offset:2px; }
+    .lede { max-width:58rem; color:var(--muted); font-size:1.08rem; }
+    .site-nav { display:flex; gap:.4rem; overflow-x:auto; padding:.25rem 0 1rem; }
+    .site-nav a { flex:0 0 auto; color:var(--muted); text-decoration:none; padding:.4rem .65rem; border:1px solid var(--border); border-radius:2rem; font-size:.84rem; }
+    .site-nav a:hover { color:var(--text); background:var(--surface); }
+    h2 { margin:0 0 .35rem; font-size:clamp(1.5rem,3vw,2rem); }
+    .section-intro { margin:.3rem 0 1.5rem; color:var(--muted); }
+    .question { margin:1.5rem 0; padding:clamp(1rem,2.5vw,1.6rem); border:1px solid var(--border); border-radius:1rem; background:var(--surface); box-shadow:0 3px 14px rgb(26 47 54 / .045); scroll-margin-top:1rem; }
+    .q-heading { display:flex; align-items:baseline; gap:.7rem; }
+    .q-number { flex:0 0 auto; color:var(--answer-edge); font-weight:800; letter-spacing:.04em; }
+    h3 { margin:0; font-size:1.23rem; }
+    .finding { margin:1rem 0; padding:.9rem 1rem; border-left:4px solid var(--answer-edge); border-radius:.35rem; background:var(--answer); }
+    .finding p { margin:.15rem 0; }
+    .finding ul { margin:.45rem 0 .1rem; padding-left:1.25rem; }
+    .method { margin:.65rem 0 1rem; color:var(--muted); font-size:.92rem; }
+    .controls { display:flex; flex-wrap:wrap; gap:.75rem 1rem; margin:1rem 0; padding:1rem; border:1px solid var(--border); border-radius:.7rem; background:var(--page); }
+    .control { display:flex; flex:1 1 12rem; flex-direction:column; gap:.3rem; min-width:10rem; }
+    .control label { font-size:.85rem; font-weight:700; }
+    .control input, .control select { min-height:2.6rem; padding:.45rem .65rem; }
+    .chart-legend { display:flex; flex-wrap:wrap; gap:.5rem 1rem; margin:.65rem 0; color:var(--muted); font-size:.88rem; }
+    .legend-key { display:inline-flex; align-items:center; gap:.4rem; }
+    .swatch { width:.78rem; height:.78rem; display:inline-block; border-radius:2px; background:var(--bar); }
+    .swatch.median { background:var(--median); border-radius:50%; }
+    .swatch.increase { background:var(--increase); }
+    .swatch.decrease { background:var(--decrease); }
+    .swatch.neutral { background:var(--neutral); }
+    .chart-scroll { overflow-x:auto; overflow-y:hidden; padding:.35rem 0 .75rem; }
+    .chart { display:block; width:100%; min-width:760px; height:auto; overflow:visible; }
+    .chart-wide { min-width:900px; }
+    .axis-text { fill:var(--muted); font-size:12px; }
+    .axis-title { fill:var(--muted); font-size:13px; font-weight:650; }
+    .grid-line { stroke:var(--grid); stroke-width:1; }
+    .city-label { fill:var(--chart-label); font-size:13px; }
+    .value-label { fill:var(--text); font-size:12px; font-weight:650; }
+    .bar-main { fill:var(--bar); }
+    .bar-main:hover { fill:var(--bar-hover); }
+    .bar-mean { fill:var(--mean); }
+    .bar-median { fill:var(--median); }
+    .mean-line { fill:none; stroke:var(--mean); stroke-width:3; }
+    .mean-point { fill:var(--mean); stroke:var(--surface); stroke-width:2; }
+    .median-point { fill:var(--median); stroke:var(--surface); stroke-width:2; }
+    .move-up { stroke:var(--increase); fill:var(--increase); }
+    .move-down { stroke:var(--decrease); fill:var(--decrease); }
+    .move-same { stroke:var(--neutral); fill:var(--neutral); }
+    .zero-line, .median-reference { stroke:var(--median); stroke-width:2; }
+    .median-reference { stroke-dasharray:6 4; }
+    .empty-message { fill:var(--muted); font-size:15px; }
+    .data-table-wrap { overflow-x:auto; margin-top:.75rem; border:1px solid var(--border); border-radius:.65rem; }
+    .data-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+    .data-table th,.data-table td { padding:.55rem .75rem; border-bottom:1px solid var(--rule); text-align:left; }
+    .data-table th { color:var(--muted); font-size:.82rem; }
+    .data-table td.num,.data-table th.num { text-align:right; white-space:nowrap; }
+    .data-table tr:last-child td { border-bottom:0; }
+    .error { color:var(--error); font-weight:650; }
+    footer { margin-top:2.5rem; color:var(--muted); font-size:.9rem; }
+    @media (max-width:600px) { body { padding:1.25rem .7rem 2rem; } .masthead { align-items:flex-start; flex-direction:column; } .theme-toggle { align-self:flex-end; } .question { margin:1rem 0; } .controls { gap:.6rem; } .control { flex-basis:100%; } }
   </style>
   <script>
-    try {
-      const savedTheme = localStorage.getItem('home-sales-theme');
-      if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
-    } catch {}
+    try { const savedTheme = localStorage.getItem('home-sales-theme'); if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme; } catch {}
   </script>
+  <script src="scripts/housing-analysis.js" defer></script>
 </head>
 <body>
-  <main>
-    <header class="page-header">
-      <h1>Home sale prices in college towns</h1>
-      <button id="theme-toggle" class="theme-toggle" type="button">Use dark mode</button>
-    </header>
-    <p class="intro">Two views of sale prices across the 18 cities in the dataset. Cities are grouped by city and state.</p>
+  <header class="masthead">
+    <h1>College Town Home Sales</h1>
+    <button id="theme-toggle" class="theme-toggle" type="button">Use dark mode</button>
+  </header>
+  <p class="lede">An interactive look at prices, market timing, property taxes and campus access across the college-town housing market.</p>
+  <nav class="site-nav" aria-label="Housing market questions">
+    <a href="#q1">Q1 Median</a><a href="#q2">Q2 Mean vs. median</a><a href="#q3">Q3 Rankings</a><a href="#q4">Q4 Campus prices</a><a href="#q5">Q5 Days on market</a><a href="#q6">Q6 Tax burden</a><a href="#q7">Q7 Bedrooms</a><a href="#q8">Q8 Price range</a><a href="#q9">Q9 Monthly sales</a><a href="#q10">Q10 Campus distance</a>
+  </nav>
 
-    <section aria-labelledby="q1-heading">
-      <h2 id="q1-heading">Q1. Which city has the highest median sale price?</h2>
-      <p id="q1-answer" class="answer" aria-live="polite">Loading sale prices…</p>
-      <p>For this comparison, a valid sale price is from $10,000 to $5,000,000 inclusive. The chart and table include only those sales.</p>
-      <div class="chart-wrap">
-        <h3>Median sale price by city</h3>
-        <svg id="q1-chart" role="img" aria-label="Median sale price by city, using valid sale prices"></svg>
-        <p class="intro">Bars are ordered from lowest to highest median. Values are rounded to whole dollars.</p>
-      </div>
-      <h3>Median of every city</h3>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th scope="col">City</th><th scope="col">Valid sales</th><th scope="col" class="price">Median sale price</th></tr></thead>
-          <tbody id="q1-rows"></tbody>
-        </table>
-      </div>
+  <main id="housing-market-analysis">
+    <h2>Housing Market Analysis</h2>
+    <p class="section-intro">Every result is calculated from the published sale records. The fixed analyses above Q7 use their stated scope; the controls in Q7–Q10 update only their own section.</p>
+
+    <section class="question" id="q1" aria-labelledby="q1-title">
+      <div class="q-heading"><span class="q-number">Q1</span><h3 id="q1-title">Median Sale Price by City</h3></div>
+      <div class="finding" id="q1-answer" aria-live="polite">Calculating city medians…</div>
+      <p class="method">Valid-price scope: $10,000–$5,000,000 inclusive. Prices outside this range are outside this comparison, not necessarily errors.</p>
+      <div class="chart-scroll"><svg id="q1-chart" class="chart chart-wide" role="img" aria-label="Horizontal bar chart of median sale price by city, highest to lowest"></svg></div>
     </section>
 
-    <section aria-labelledby="q2-heading">
-      <h2 id="q2-heading">Q2. Which city’s mean is furthest above its median?</h2>
-      <p id="q2-answer" class="answer" aria-live="polite">Loading sale prices…</p>
-      <p>All rows are included here, with no price rule. The percentage is (mean − median) ÷ median.</p>
-      <div class="chart-wrap">
-        <h3>Mean and median sale price by city</h3>
-        <div class="legend" aria-label="Chart legend"><span><i></i> Mean</span><span><i class="median-key"></i> Median</span></div>
-        <svg id="q2-chart" role="img" aria-label="Mean and median sale price by city on a logarithmic dollar scale"></svg>
-        <p class="intro">The horizontal axis is logarithmic so the mean and median remain comparable when a city has a long high-price tail. Dots mark the median; bars end at the mean.</p>
+    <section class="question" id="q2" aria-labelledby="q2-title">
+      <div class="q-heading"><span class="q-number">Q2</span><h3 id="q2-title">Mean vs. Median Sale Price</h3></div>
+      <div class="finding" id="q2-answer" aria-live="polite">Calculating city price distributions…</div>
+      <p class="method">All rows with a usable sale price are included, without the price restriction. Grouped bars share a symlog price axis so zero and extreme sale prices can both appear.</p>
+      <div class="chart-legend"><span class="legend-key"><i class="swatch"></i>Mean</span><span class="legend-key"><i class="swatch median"></i>Median</span></div>
+      <div class="chart-scroll"><svg id="q2-chart" class="chart chart-wide" role="img" aria-label="Grouped bar chart comparing mean and median sale prices for every city"></svg></div>
+    </section>
+
+    <section class="question" id="q3" aria-labelledby="q3-title">
+      <div class="q-heading"><span class="q-number">Q3</span><h3 id="q3-title">City Rankings Before and After Price Filtering</h3></div>
+      <div class="finding" id="q3-answer" aria-live="polite">Calculating city rankings…</div>
+      <p class="method">Ranks use mean sale price (1 = highest); tied means share the same competition rank. Lines show each city’s position before and after the valid-price scope.</p>
+      <div class="chart-legend"><span class="legend-key"><i class="swatch increase"></i>Improved rank</span><span class="legend-key"><i class="swatch decrease"></i>Lower rank</span><span class="legend-key"><i class="swatch neutral"></i>Unchanged</span></div>
+      <div class="chart-scroll"><svg id="q3-chart" class="chart chart-wide" role="img" aria-label="Slope chart of city mean-price rankings before and after price filtering"></svg></div>
+      <div id="q3-table"></div>
+    </section>
+
+    <section class="question" id="q4" aria-labelledby="q4-title">
+      <div class="q-heading"><span class="q-number">Q4</span><h3 id="q4-title">Median Sale Price Change by Campus Area</h3></div>
+      <div class="finding" id="q4-answer" aria-live="polite">Calculating campus-area price changes…</div>
+      <p class="method">Median sale prices in 2024 and 2025 use valid-price rows with a usable sale date. The zero line separates increases from decreases.</p>
+      <div class="chart-legend"><span class="legend-key"><i class="swatch increase"></i>Increase</span><span class="legend-key"><i class="swatch decrease"></i>Decrease</span></div>
+      <div class="chart-scroll"><svg id="q4-chart" class="chart chart-wide" role="img" aria-label="Diverging horizontal bar chart of median sale price percentage change by campus area"></svg></div>
+    </section>
+
+    <section class="question" id="q5" aria-labelledby="q5-title">
+      <div class="q-heading"><span class="q-number">Q5</span><h3 id="q5-title">Median Days on Market by Campus Area</h3></div>
+      <div class="finding" id="q5-answer" aria-live="polite">Calculating campus-area days on market…</div>
+      <p class="method">Days on market is contract date minus list date, in days. Only valid-price sales with both usable dates are included; missing dates are not treated as zero.</p>
+      <div class="chart-scroll"><svg id="q5-chart" class="chart chart-wide" role="img" aria-label="Horizontal bar chart of median days on market by campus area"></svg></div>
+    </section>
+
+    <section class="question" id="q6" aria-labelledby="q6-title">
+      <div class="q-heading"><span class="q-number">Q6</span><h3 id="q6-title">Property Tax Burden by Campus Area</h3></div>
+      <div class="finding" id="q6-answer" aria-live="polite">Calculating campus-area tax burdens…</div>
+      <p class="method">Eligible sales have valid prices, positive reported annual tax, and annual tax strictly below 10% of sale price. Burden is total eligible tax divided by total eligible sale price.</p>
+      <div class="chart-scroll"><svg id="q6-chart" class="chart chart-wide" role="img" aria-label="Horizontal bar chart of aggregate annual property tax burden by campus area"></svg></div>
+    </section>
+
+    <section class="question" id="q7" aria-labelledby="q7-title">
+      <div class="q-heading"><span class="q-number">Q7</span><h3 id="q7-title">Housing Affordability by Bedroom Count</h3></div>
+      <div class="controls"><div class="control"><label for="q7-beds">Bedrooms (exactly)</label><select id="q7-beds"></select></div></div>
+      <div class="finding" id="q7-answer" aria-live="polite">Select a bedroom count to calculate city medians.</div>
+      <p class="method">Valid-price sales with exactly the selected bedroom count. Each city median uses its qualifying sales only.</p>
+      <div class="chart-scroll"><svg id="q7-chart" class="chart chart-wide" role="img" aria-label="Horizontal bar chart of median sale price by city for the selected bedroom count"></svg></div>
+    </section>
+
+    <section class="question" id="q8" aria-labelledby="q8-title">
+      <div class="q-heading"><span class="q-number">Q8</span><h3 id="q8-title">Days on Market Within a Price Range</h3></div>
+      <div class="controls">
+        <div class="control"><label for="q8-min">Minimum sale price ($)</label><input id="q8-min" type="number" step="any" value="10000" inputmode="decimal"></div>
+        <div class="control"><label for="q8-max">Maximum sale price ($)</label><input id="q8-max" type="number" step="any" value="5000000" inputmode="decimal"></div>
       </div>
-      <h3>Mean and median of every city</h3>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th scope="col">City</th><th scope="col" class="price">Mean sale price</th><th scope="col" class="price">Median sale price</th><th scope="col" class="price">Mean above median</th></tr></thead>
-          <tbody id="q2-rows"></tbody>
-        </table>
+      <div class="finding" id="q8-answer" aria-live="polite">Calculating days on market…</div>
+      <p class="method">The inclusive visitor range is intersected with the valid-price range. Medians include only sales with both listing and contract dates.</p>
+      <div class="chart-scroll"><svg id="q8-chart" class="chart chart-wide" role="img" aria-label="Horizontal bar chart of median days on market by city for the selected price range"></svg></div>
+    </section>
+
+    <section class="question" id="q9" aria-labelledby="q9-title">
+      <div class="q-heading"><span class="q-number">Q9</span><h3 id="q9-title">Monthly Sales by City and Year</h3></div>
+      <div class="controls">
+        <div class="control"><label for="q9-city">City</label><select id="q9-city"></select></div>
+        <div class="control"><label for="q9-year">Sale year</label><select id="q9-year"></select></div>
       </div>
+      <div class="finding" id="q9-answer" aria-live="polite">Calculating monthly sales…</div>
+      <p class="method">All rows with a valid sale date are included, regardless of sale price. The chart always shows January through December.</p>
+      <div class="chart-scroll"><svg id="q9-chart" class="chart chart-wide" role="img" aria-label="Line chart of monthly sales for the selected city and year"></svg></div>
+    </section>
+
+    <section class="question" id="q10" aria-labelledby="q10-title">
+      <div class="q-heading"><span class="q-number">Q10</span><h3 id="q10-title">Distance to Campus Within a Budget</h3></div>
+      <div class="controls">
+        <div class="control"><label for="q10-campus">Campus area</label><select id="q10-campus"></select></div>
+        <div class="control"><label for="q10-budget">Maximum budget ($)</label><input id="q10-budget" type="number" step="any" value="5000000" inputmode="decimal"></div>
+        <div class="control"><label for="q10-beds">Minimum bedrooms</label><input id="q10-beds" type="number" step="any" value="0" inputmode="decimal"></div>
+      </div>
+      <div class="finding" id="q10-answer" aria-live="polite">Calculating campus distances…</div>
+      <p class="method">Qualifying sales match the selected campus, are within the budget, have at least the selected bedrooms, and meet the valid-price scope. Missing distances count as qualifying sales but are omitted from the distance median and histogram.</p>
+      <div class="chart-legend"><span class="legend-key"><i class="swatch"></i>Sales by distance bin</span><span class="legend-key"><i class="swatch median"></i>Median distance</span></div>
+      <div class="chart-scroll"><svg id="q10-chart" class="chart chart-wide" role="img" aria-label="Histogram of miles to campus for qualifying sales with a median reference line"></svg></div>
     </section>
   </main>
-  <footer>Source: College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Collected March 2026. Means and medians are calculated in this page from <code>data/college_town_home_sales.csv</code>.</footer>
-  <script>
-    const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-    const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
-    const svgNS = 'http://www.w3.org/2000/svg';
-
-    function median(values) {
-      const sorted = [...values].sort((a, b) => a - b);
-      const middle = Math.floor(sorted.length / 2);
-      return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-    }
-
-    function parseCSV(text) {
-      const rows = [];
-      let row = [], field = '', quoted = false;
-      for (let i = 0; i < text.length; i += 1) {
-        const ch = text[i], next = text[i + 1];
-        if (ch === '"' && quoted && next === '"') { field += '"'; i += 1; }
-        else if (ch === '"') quoted = !quoted;
-        else if (ch === ',' && !quoted) { row.push(field); field = ''; }
-        else if ((ch === '\n' || ch === '\r') && !quoted) {
-          if (ch === '\r' && next === '\n') i += 1;
-          row.push(field);
-          if (row.some(value => value !== '')) rows.push(row);
-          row = []; field = '';
-        } else field += ch;
-      }
-      row.push(field);
-      if (row.some(value => value !== '')) rows.push(row);
-      return rows;
-    }
-
-    function svgElement(name, attrs, content) {
-      const element = document.createElementNS(svgNS, name);
-      for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
-      if (content !== undefined) element.textContent = content;
-      return element;
-    }
-
-    function drawMedianChart(rows) {
-      const svg = document.querySelector('#q1-chart');
-      const width = 960, left = 170, right = 145, top = 12, rowHeight = 30, bottom = 38;
-      const max = Math.ceil(rows[rows.length - 1].median / 100000) * 100000;
-      const plotWidth = width - left - right, height = top + rows.length * rowHeight + bottom;
-      svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-      for (let value = 0; value <= max; value += 100000) {
-        const x = left + value / max * plotWidth;
-        svg.append(svgElement('line', { x1: x, y1: top, x2: x, y2: height - bottom, class: 'grid' }));
-        svg.append(svgElement('text', { x, y: height - 10, 'text-anchor': 'middle', class: 'axis' }, currency.format(value)));
-      }
-      rows.forEach((town, i) => {
-        const y = top + i * rowHeight, barWidth = town.median / max * plotWidth;
-        svg.append(svgElement('text', { x: left - 10, y: y + 18, 'text-anchor': 'end', class: 'city-label' }, town.label));
-        svg.append(svgElement('rect', { x: left, y: y + 3, width: barWidth, height: 19, rx: 3, class: 'bar' }));
-        svg.append(svgElement('text', { x: left + barWidth + 7, y: y + 18, class: 'value-label' }, currency.format(town.median)));
-      });
-    }
-
-    function drawMeanMedianChart(rows) {
-      const svg = document.querySelector('#q2-chart');
-      const width = 960, left = 170, right = 40, top = 12, rowHeight = 30, bottom = 38;
-      const min = 10000, highestMean = rows.reduce((highest, town) => Math.max(highest, town.mean), 0);
-      const max = Math.max(10000000, 10 ** Math.ceil(Math.log10(highestMean)));
-      const logMin = Math.log10(min), logMax = Math.log10(max), plotWidth = width - left - right;
-      const xFor = value => left + (Math.log10(Math.max(min, value)) - logMin) / (logMax - logMin) * plotWidth;
-      const height = top + rows.length * rowHeight + bottom;
-      svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-      const ticks = [];
-      for (let value = min; value <= max; value *= 10) ticks.push(value);
-      for (const value of ticks) {
-        const x = xFor(value);
-        svg.append(svgElement('line', { x1: x, y1: top, x2: x, y2: height - bottom, class: 'grid' }));
-        svg.append(svgElement('text', { x, y: height - 10, 'text-anchor': 'middle', class: 'axis' }, currency.format(value)));
-      }
-      rows.forEach((town, i) => {
-        const y = top + i * rowHeight, xMedian = xFor(town.median), xMean = xFor(town.mean);
-        svg.append(svgElement('text', { x: left - 10, y: y + 18, 'text-anchor': 'end', class: 'city-label' }, town.label));
-        svg.append(svgElement('line', { x1: xMedian, y1: y + 13, x2: xMean, y2: y + 13, class: 'mean-range' }));
-        svg.append(svgElement('circle', { cx: xMedian, cy: y + 13, r: 6, class: 'median-dot' }));
-      });
-    }
-
-    function addTableRow(body, cells, numericFrom = 1) {
-      const tr = document.createElement('tr');
-      cells.forEach((value, index) => {
-        const td = document.createElement('td');
-        td.textContent = value;
-        if (index >= numericFrom) td.className = 'price';
-        tr.append(td);
-      });
-      body.append(tr);
-    }
-
-    const themeToggle = document.querySelector('#theme-toggle');
-    function updateThemeToggle() {
-      const isDark = document.documentElement.dataset.theme === 'dark';
-      themeToggle.textContent = `Use ${isDark ? 'light' : 'dark'} mode`;
-    }
-    updateThemeToggle();
-    themeToggle.addEventListener('click', () => {
-      const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = theme;
-      try { localStorage.setItem('home-sales-theme', theme); } catch {}
-      updateThemeToggle();
-    });
-
-    fetch('data/college_town_home_sales.csv')
-      .then(response => { if (!response.ok) throw new Error(`Could not load sales data (${response.status})`); return response.text(); })
-      .then(csv => {
-        const records = parseCSV(csv), headers = records.shift();
-        const cityIndex = headers.indexOf('city'), stateIndex = headers.indexOf('state'), priceIndex = headers.indexOf('sale_price');
-        const towns = new Map();
-        for (const fields of records) {
-          const price = Number(fields[priceIndex]);
-          if (!Number.isFinite(price)) continue;
-          const city = fields[cityIndex], state = fields[stateIndex], key = `${city}, ${state}`;
-          if (!towns.has(key)) towns.set(key, { label: key, all: [], valid: [] });
-          const town = towns.get(key);
-          town.all.push(price);
-          if (price >= 10000 && price <= 5000000) town.valid.push(price);
-        }
-        const allRows = [...towns.values()].map(town => ({ ...town, mean: town.all.reduce((sum, value) => sum + value, 0) / town.all.length, median: median(town.all) }));
-        const q1Rows = allRows.map(town => ({ ...town, count: town.valid.length, median: median(town.valid) })).sort((a, b) => a.median - b.median || a.label.localeCompare(b.label));
-        const q2Rows = [...allRows].map(town => ({ ...town, gap: (town.mean - town.median) / town.median })).sort((a, b) => a.gap - b.gap || a.label.localeCompare(b.label));
-        const q1Leader = q1Rows[q1Rows.length - 1], q2Leader = q2Rows[q2Rows.length - 1];
-
-        document.querySelector('#q1-answer').textContent = `${q1Leader.label} has the highest median sale price: ${currency.format(q1Leader.median)} across ${q1Leader.count.toLocaleString('en-US')} valid sales.`;
-        document.querySelector('#q2-answer').textContent = `${q2Leader.label} has the largest mean-above-median gap: its mean is ${percent.format(q2Leader.gap)} above its median (${currency.format(q2Leader.mean)} versus ${currency.format(q2Leader.median)}).`;
-        const aboveFiveMillion = q2Leader.all.filter(value => value > 5000000).length;
-        const maxPrice = Math.max(...q2Leader.all);
-        const explanation = document.createElement('p');
-        explanation.textContent = `The gap is driven by the high-price tail: ${q2Leader.label} has ${aboveFiveMillion} sale${aboveFiveMillion === 1 ? '' : 's'} above $5,000,000, including a maximum sale price of ${currency.format(maxPrice)}. Those unusually large values pull the mean upward much more than the median.`;
-        document.querySelector('#q2-answer').after(explanation);
-
-        const q1Body = document.querySelector('#q1-rows');
-        q1Rows.slice().reverse().forEach(town => addTableRow(q1Body, [town.label, town.count.toLocaleString('en-US'), currency.format(town.median)]));
-        const q2Body = document.querySelector('#q2-rows');
-        q2Rows.slice().reverse().forEach(town => addTableRow(q2Body, [town.label, currency.format(town.mean), currency.format(town.median), percent.format(town.gap)]));
-        drawMedianChart(q1Rows);
-        drawMeanMedianChart(q2Rows);
-      })
-      .catch(error => {
-        for (const selector of ['#q1-answer', '#q2-answer']) {
-          const element = document.querySelector(selector);
-          element.classList.add('error');
-          element.textContent = `Sale data could not be loaded. ${error.message}`;
-        }
-      });
-  </script>
+  <footer>Source: College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected March 2026. Individual records remain separate sales; listing_id identifies each row.</footer>
 </body>
 </html>
