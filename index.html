@@ -47,6 +47,10 @@
     .finding { margin:1rem 0; padding:.9rem 1rem; border-left:4px solid var(--answer-edge); border-radius:.35rem; background:var(--answer); }
     .finding p { margin:.15rem 0; }
     .finding ul { margin:.45rem 0 .1rem; padding-left:1.25rem; }
+    .insight-copy p { margin:.7rem 0; }
+    .insight-copy p:first-child { margin-top:0; }
+    .insight-copy p:last-child { margin-bottom:0; }
+    .data-table caption { padding:.65rem .75rem; color:var(--muted); text-align:left; font-size:.9rem; }
     .method { margin:.65rem 0 1rem; color:var(--muted); font-size:.92rem; }
     .controls { display:flex; flex-wrap:wrap; gap:.75rem 1rem; margin:1rem 0; padding:1rem; border:1px solid var(--border); border-radius:.7rem; background:var(--page); }
     .control { display:flex; flex:1 1 12rem; flex-direction:column; gap:.3rem; min-width:10rem; }
@@ -102,7 +106,7 @@
   </header>
   <p class="lede">An interactive look at prices, market timing, property taxes and campus access across the college-town housing market.</p>
   <nav class="site-nav" aria-label="Housing market questions">
-    <a href="#q1">Q1 Median</a><a href="#q2">Q2 Mean vs. median</a><a href="#q3">Q3 Rankings</a><a href="#q4">Q4 Campus prices</a><a href="#q5">Q5 Days on market</a><a href="#q6">Q6 Tax burden</a><a href="#q7">Q7 Bedrooms</a><a href="#q8">Q8 Price range</a><a href="#q9">Q9 Monthly sales</a><a href="#q10">Q10 Campus distance</a>
+    <a href="#q1">Q1 Median</a><a href="#q2">Q2 Mean vs. median</a><a href="#q3">Q3 Rankings</a><a href="#q4">Q4 Campus prices</a><a href="#q5">Q5 Days on market</a><a href="#q6">Q6 Tax burden</a><a href="#q7">Q7 Bedrooms</a><a href="#q8">Q8 Price range</a><a href="#q9">Q9 Monthly sales</a><a href="#q10">Q10 Campus distance</a><a href="#insights">Insights</a>
   </nav>
 
   <main id="housing-market-analysis">
@@ -196,6 +200,25 @@
       <p class="method">Qualifying sales match the selected campus, are within the budget, have at least the selected bedrooms, and meet the valid-price scope. Missing distances count as qualifying sales but are omitted from the distance median and histogram.</p>
       <div class="chart-legend"><span class="legend-key"><i class="swatch"></i>Sales by distance bin</span><span class="legend-key"><i class="swatch median"></i>Median distance</span></div>
       <div class="chart-scroll"><svg id="q10-chart" class="chart chart-wide" role="img" aria-label="Histogram of miles to campus for qualifying sales with a median reference line"></svg></div>
+    </section>
+
+    <section aria-labelledby="insights-title" id="insights">
+      <h2 id="insights-title">Insights</h2>
+      <p class="section-intro">What the price data says about data quality, and what I learned while building this analysis.</p>
+      <article class="question" aria-labelledby="p1-title">
+        <div class="q-heading"><span class="q-number">P1</span><h3 id="p1-title">Data Quality</h3></div>
+        <div id="p1-text" class="insight-copy" aria-live="polite">Calculating price-scope comparisons…</div>
+        <p class="method">Source: <a href="https://github.com/uidfc-business-emerging-technologies/campustown-home-sales-starter/blob/main/docs/data_description_sheet.md#five-things-that-will-bite-you" target="_blank" rel="noopener noreferrer">“Five things that will bite you” in the data description sheet</a>.</p>
+        <div id="p1-table"></div>
+      </article>
+      <article class="question" aria-labelledby="p2-title">
+        <div class="q-heading"><span class="q-number">P2</span><h3 id="p2-title">Working With a Coding Agent</h3></div>
+        <div class="insight-copy">
+          <p>Using Codex to complete this project was a much different experience than conducting an analysis myself using pandas or SQL in a Jupyter notebook. One of the biggest differences was how quickly I could go from an idea to an interactive visualization. For example, rather than manually writing the code to calculate median sale prices, create charts, and implement interactive filters for Q7–Q10, I could communicate my requirements to Codex and have it implement these features together.</p>
+          <p>However, using a coding agent also made me realize the importance of being specific with my instructions. I had to clearly communicate which questions required price restrictions, which needed to use the entire dataset, and which should respond to user inputs. When working in a Jupyter notebook, I have more direct control over these calculations and can examine intermediate results at each step. With Codex, it is easier to overlook the underlying logic because the finished product may appear correct even when the calculations are not.</p>
+          <p>For this particular project, I prefer using Codex because it allows me to spend more time thinking about how to communicate my findings rather than writing every line of code. Creating an interactive website would have been much more time-consuming in a notebook. However, I still value conducting analyses manually because it strengthens my technical understanding. Ultimately, I think combining the efficiency of a coding agent with my own analytical skills is the most effective approach.</p>
+        </div>
+      </article>
     </section>
   </main>
   <footer>Source: College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected March 2026. Individual records remain separate sales; listing_id identifies each row.</footer>

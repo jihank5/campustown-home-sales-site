@@ -8,6 +8,7 @@
   const currencyInput = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
   const integer = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
   const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+  const percentUnsigned = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
   const percent1 = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
   const percent2 = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 2 });
   const root = document.documentElement;
@@ -135,6 +136,40 @@
       tbody.append(tr);
     });
     table.append(tbody); wrapper.append(table); container.append(wrapper);
+  }
+
+  function renderPriceInsight({ priceRows, validRows, q2Leader, q2Leaders, q3, moved, unchanged }) {
+    const underScope = priceRows.filter(row => row.price < VALID_MIN);
+    const overScope = priceRows.filter(row => row.price > VALID_MAX);
+    const underOneThousand = priceRows.filter(row => row.price < 1000).length;
+    const zeroPrices = priceRows.filter(row => row.price === 0).length;
+    const overallMean = mean(priceRows.map(row => row.price));
+    const validMean = mean(validRows.map(row => row.price));
+    const meanChange = overallMean ? (validMean - overallMean) / overallMean : null;
+    const changeText = meanChange === null ? 'not available' : `${percentUnsigned.format(Math.abs(meanChange))} ${meanChange < 0 ? 'decrease' : 'increase'}`;
+    const maxPrice = priceRows.length ? Math.max(...priceRows.map(row => row.price)) : null;
+    const q2GapText = q2Leaders.map(row => row.label).join(', ');
+    const changesText = moved.length ? moved.map(row => {
+      const places = Math.abs(row.allRank - row.validRank);
+      return `${row.label} moves from rank ${row.allRank} to ${row.validRank} (${row.validRank < row.allRank ? 'up' : 'down'} ${integer.format(places)} ${places === 1 ? 'place' : 'places'})`;
+    }).join('; ') : 'no city changes rank';
+    const lead = q2Leader ? `${q2GapText} ${q2Leaders.length > 1 ? 'tie for' : 'has'} Q2’s largest mean-to-median gap, at ${pct(q2Leader.gap)}. Its mean is ${currency.format(q2Leader.mean)} and its median is ${currency.format(q2Leader.median)}.` : 'Q2’s mean-to-median comparison is unavailable.';
+    const text = `Price cleaning matters because the mean is sensitive to extreme values. The data sheet flags ${integer.format(underScope.length)} sales below $10,000, including ${integer.format(underOneThousand)} under $1,000 and ${integer.format(zeroPrices)} at $0, plus ${integer.format(overScope.length)} above $5,000,000; the highest recorded price is ${maxPrice === null ? 'unavailable' : currency.format(maxPrice)}. Applying the $10,000–$5,000,000 scope removes ${integer.format(underScope.length + overScope.length)} of ${integer.format(priceRows.length)} sales with usable prices and leaves ${integer.format(validRows.length)}. Across all usable prices, the overall mean changes from ${currency.format(overallMean)} to ${currency.format(validMean)}, a ${changeText}. This range is a comparison rule, not proof that every excluded record is wrong; some high-priced homes may be genuine. ${lead} The ${integer.format(q2Leader ? q2Leader.prices.filter(value => value > VALID_MAX).length : 0)} sales in that city above $5 million, including its ${q2Leader ? currency.format(Math.max(...q2Leader.prices)) : 'highest'} sale, help explain why the mean sits so far above the median. Q3 compares city mean rankings under both scopes: ${changesText}. The other ${integer.format(unchanged.length)} cities keep their rank. The table below lists every city’s mean before and after filtering alongside both ranks, so the ranking shifts can be checked against the changes in price levels.`;
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text;
+    document.getElementById('p1-text').replaceChildren(paragraph);
+
+    const rows = [...q3].sort((a, b) => a.allRank - b.allRank || a.label.localeCompare(b.label)).map(row => {
+      const movement = row.validRank < row.allRank ? `Up ${integer.format(row.allRank - row.validRank)}` : row.validRank > row.allRank ? `Down ${integer.format(row.validRank - row.allRank)}` : 'No change';
+      return [row.label, currency.format(row.allMean), integer.format(row.allRank), currency.format(row.validMean), integer.format(row.validRank), movement];
+    });
+    appendDataTable('p1-table', ['City', 'Mean: all prices', 'Rank', 'Mean: valid prices', 'Rank', 'Rank movement'], rows);
+    const table = document.querySelector('#p1-table table');
+    if (table) {
+      const caption = document.createElement('caption');
+      caption.textContent = 'City mean sale prices and rankings before and after the $10,000–$5,000,000 price scope.';
+      table.prepend(caption);
+    }
   }
 
   function svgEl(tag, attributes = {}, content = null) {
@@ -393,6 +428,7 @@
     }).sort((a, b) => a.label.localeCompare(b.label));
     const q2Ranked = q2.filter(row => row.gap !== null).sort((a, b) => b.gap - a.gap || a.label.localeCompare(b.label));
     const q2Top = q2Ranked.length ? q2Ranked.filter(row => row.gap === q2Ranked[0].gap) : [];
+    const q2Leader = q2Top.length ? q2Top[0] : null;
     if (q2Top.length) {
       const top = q2Top[0], overFive = top.prices.filter(price => price > VALID_MAX), maxPrice = Math.max(...top.prices);
       const extremeText = overFive.length ? `${integer.format(overFive.length)} sales exceed $5,000,000, and the maximum is ${currency.format(maxPrice)}. This small group of extreme prices pulls the mean upward while the median is much less affected.` : `The highest sale in the city is ${currency.format(maxPrice)}; the upper tail of its observed prices pulls the mean above the median.`;
@@ -417,6 +453,7 @@
     setFinding('q3-answer', `${moved.length ? `${moved.length} ${moved.length === 1 ? 'city changes' : 'cities change'} rank after applying the valid-price scope.` : 'No city changes rank after applying the valid-price scope.'}${unchanged.length ? ` Unchanged: ${unchanged.map(row => row.label).join('; ')}.` : ''}`, moved.map(movementText));
     drawSlope('q3-chart', q3);
     appendDataTable('q3-table', ['City', 'All rows mean', 'All rows rank', 'Valid-price mean', 'Valid-price rank'], [...q3].sort((a, b) => a.allRank - b.allRank || a.label.localeCompare(b.label)).map(row => [row.label, currency.format(row.allMean), integer.format(row.allRank), currency.format(row.validMean), integer.format(row.validRank)]));
+    renderPriceInsight({ priceRows, validRows, q2Leader, q2Leaders: q2Top, q3, moved, unchanged });
 
     // Q4: fixed valid-price medians, sale_date year.
     const q4 = campuses.map(label => {
