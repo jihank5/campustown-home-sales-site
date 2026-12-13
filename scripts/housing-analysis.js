@@ -91,6 +91,44 @@
   function fmtAmount(value) { return Number.isInteger(value) ? currency.format(value) : currencyInput.format(value); }
   function fmtDateRange(minimum, maximum) { return `${fmtAmount(minimum)} to ${fmtAmount(maximum)}, inclusive`; }
 
+  const chartTooltip = document.createElement('div');
+  chartTooltip.className = 'chart-tooltip'; chartTooltip.id = 'chart-tooltip'; chartTooltip.setAttribute('role','tooltip');
+  chartTooltip.setAttribute('aria-hidden','true'); document.body.append(chartTooltip);
+  let tooltipTarget = null;
+  function showTooltip(target, clientX, clientY) {
+    const content = target?.dataset?.tooltip;
+    if (!content) return;
+    tooltipTarget = target; chartTooltip.textContent = content; chartTooltip.classList.add('visible'); chartTooltip.setAttribute('aria-hidden','false');
+    target.setAttribute('aria-describedby','chart-tooltip');
+    const box = chartTooltip.getBoundingClientRect(), margin = 12;
+    const x = Math.max(margin, Math.min(window.innerWidth - box.width - margin, clientX + 14));
+    const y = Math.max(margin, Math.min(window.innerHeight - box.height - margin, clientY + 14));
+    chartTooltip.style.left = `${x}px`; chartTooltip.style.top = `${y}px`;
+  }
+  function hideTooltip(target) {
+    if (target && tooltipTarget !== target) return;
+    tooltipTarget?.removeAttribute('aria-describedby');
+    tooltipTarget = null; chartTooltip.classList.remove('visible'); chartTooltip.setAttribute('aria-hidden','true');
+  }
+  document.addEventListener('pointerover', event => {
+    const target = event.target.closest?.('[data-tooltip]');
+    if (target) showTooltip(target, event.clientX, event.clientY);
+  });
+  document.addEventListener('pointermove', event => { if (tooltipTarget) showTooltip(tooltipTarget, event.clientX, event.clientY); });
+  document.addEventListener('pointerout', event => {
+    const target = event.target.closest?.('[data-tooltip]');
+    const next = event.relatedTarget?.closest?.('[data-tooltip]');
+    if (target && next !== target) hideTooltip(target);
+  });
+  document.addEventListener('focusin', event => {
+    const target = event.target.closest?.('[data-tooltip]');
+    if (target) { const box = target.getBoundingClientRect(); showTooltip(target, box.left + box.width / 2, box.top + box.height / 2); }
+  });
+  document.addEventListener('focusout', event => {
+    const target = event.target.closest?.('[data-tooltip]');
+    if (target) hideTooltip(target);
+  });
+
   function setFinding(id, lead, items = null) {
     const element = document.getElementById(id);
     element.replaceChildren();
@@ -194,12 +232,21 @@
     if (content !== null) element.textContent = content;
     return element;
   }
-  function addTitle(element, content) { element.append(svgEl('title', {}, content)); return element; }
+  function addTitle(element, content) {
+    element.dataset.tooltip = content;
+    element.setAttribute('aria-label',content.replace(/\n/g,', '));
+    return element;
+  }
   function chartStart(id, width, height) {
     const svg = document.getElementById(id);
     svg.replaceChildren();
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.setAttribute('preserveAspectRatio', 'xMinYMin meet');
+    const headingId = id === 'city-map' ? 'map-title' : `${id.replace(/-chart$/, '')}-title`;
+    const heading = document.getElementById(headingId);
+    const title = svgEl('title', { id:`${id}-svg-title` }, `${heading?.textContent.trim() || 'Housing market'} chart`);
+    svg.setAttribute('aria-labelledby',title.id);
+    svg.append(title);
     return svg;
   }
   function chartText(svg, x, y, text, className, anchor = 'middle', extra = {}) {
@@ -480,6 +527,7 @@
   }
 
   function setupOverview({ allRows, validRows, cities, campuses }) {
+    document.getElementById('loading-status').hidden = true;
     const locationSelect = document.getElementById('global-location');
     const yearSelect = document.getElementById('global-year');
     const bedsSelect = document.getElementById('global-beds');
@@ -626,6 +674,12 @@
 
     function updateOverview(updateAddress=true) {
       const filtered=filterRows(true), comparisonRows=filterRows(false);
+      const emptyState=document.getElementById('overview-empty');
+      const lowPrice=number(priceMin.value),highPrice=number(priceMax.value);
+      emptyState.hidden=filtered.length>0;
+      if(lowPrice===null||highPrice===null)emptyState.textContent='Enter both ends of the sale-price range to see matching homes.';
+      else if(lowPrice>highPrice)emptyState.textContent='The minimum price is above the maximum price. Adjust the range to continue.';
+      else emptyState.textContent='No sales match these filters. Try widening the price or distance range, or reset the shared filters.';
       const days=filtered.filter(row=>row.daysOnMarket!==null).map(row=>row.daysOnMarket);
       document.getElementById('overview-count').textContent=integer.format(filtered.length);
       document.getElementById('overview-median').textContent=filtered.length?currency.format(median(filtered.map(row=>row.price))):'No matching sales';
@@ -856,6 +910,12 @@
       render({ allRows, priceRows, validRows, cities, campuses });
     })
     .catch(error => {
+      const loading=document.getElementById('loading-status');
+      loading.hidden=false; loading.classList.add('error'); loading.textContent=`We couldn’t load the sales data. ${error.message}`;
+      document.getElementById('overview-empty').hidden=false;
+      document.getElementById('overview-empty').textContent='The market overview is unavailable until the sales data can be loaded.';
+      ['overview-count','overview-median','overview-days'].forEach(id=>{document.getElementById(id).textContent='Unavailable';});
+      ['compare-result-a','compare-result-b'].forEach(id=>{document.getElementById(id).textContent='Unavailable until the data loads.';});
       document.querySelectorAll('.finding').forEach(element => {
         element.replaceChildren(); element.classList.add('error'); element.textContent = `Analysis data could not be loaded: ${error.message}`;
       });

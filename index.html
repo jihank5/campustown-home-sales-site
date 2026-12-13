@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore home prices, market timing, taxes, and campus access across college towns using interactive sales data.">
   <title>Housing Market Analysis | College Town Sales</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2326745d'/%3E%3Cpath d='M13 31 32 15l19 16v19H37V37H27v13H13z' fill='white'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -62,6 +62,14 @@
     .filter-actions button:hover,.sort-button:hover { border-color:var(--answer-edge); }
     .filter-actions button:hover,.sort-direction:hover,.theme-toggle:hover { background:var(--answer); }
     #share-status { color:var(--muted); font-size:.88rem; }
+    .loading-state,.empty-state { margin:.75rem 0; padding:.7rem .9rem; border-radius:.6rem; color:var(--muted); background:var(--page); font-size:.92rem; }
+    .loading-state { display:flex; align-items:center; gap:.6rem; }
+    .loading-state[hidden],.empty-state[hidden] { display:none; }
+    .loading-dot { width:.65rem; height:.65rem; border-radius:50%; background:var(--answer-edge); box-shadow:0 0 0 .25rem color-mix(in srgb,var(--answer-edge) 18%,transparent); animation:pulse 1.1s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity:.45; transform:scale(.84); } }
+    .empty-state { border:1px dashed var(--border); text-align:center; }
+    .chart-tooltip { position:fixed; z-index:100; max-width:min(22rem,calc(100vw - 1.5rem)); padding:.65rem .8rem; border:1px solid var(--border); border-radius:.6rem; color:var(--text); background:var(--surface); box-shadow:0 8px 24px rgb(15 28 36 / .18); font-size:.82rem; line-height:1.45; white-space:pre-line; pointer-events:none; opacity:0; transform:translateY(3px); transition:opacity .1s ease,transform .1s ease; }
+    .chart-tooltip.visible { opacity:1; transform:translateY(0); }
     .metric-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; margin:1rem 0; }
     .metric-card,.map-card,.compare-card { min-width:0; padding:1rem; border:1px solid var(--border); border-radius:.7rem; background:var(--page); }
     .metric-card span { display:block; color:var(--muted); font-size:.86rem; }
@@ -132,6 +140,8 @@
     .bar-main { fill:var(--bar); }
     .bar-highlight { fill:var(--median); }
     .bar-highlight:hover { filter:brightness(1.12); }
+    .bar-main,.bar-highlight,.bar-mean,.bar-median,.map-city-point { transition:filter .14s ease,opacity .14s ease; }
+    .map-city-point:hover,.map-city-point:focus { filter:drop-shadow(0 2px 3px rgb(15 28 36 / .3)); }
     .bar-main:hover { fill:var(--bar-hover); }
     .bar-mean { fill:var(--mean); }
     .bar-median { fill:var(--median); }
@@ -206,6 +216,7 @@
     <section id="overview" class="overview-card" aria-labelledby="overview-title">
       <h3 id="overview-title">Market Overview</h3>
       <p class="method">Use these shared filters to explore the market snapshot, map, comparison, and results table below. They do not change the assignment analyses Q1–Q6; Q7–Q10 keep their own controls.</p>
+      <p id="loading-status" class="loading-state" role="status"><span class="loading-dot" aria-hidden="true"></span> Loading college-town sales data…</p>
       <div class="filter-grid" aria-label="Shared market filters">
         <div class="control"><label for="global-location">Campus area or city</label><select id="global-location"></select></div>
         <div class="control"><label for="global-year">Sale year</label><select id="global-year"></select></div>
@@ -242,6 +253,7 @@
         <article class="metric-card"><span>Median sale price (valid-price sales)</span><strong id="overview-median">—</strong></article>
         <article class="metric-card"><span>Median days on market (usable date pairs)</span><strong id="overview-days">—</strong></article>
       </div>
+      <p id="overview-empty" class="empty-state" role="status" hidden>No sales match these filters. Try widening the price or distance range, or reset the shared filters.</p>
       <div class="overview-grid">
         <section class="map-card" aria-labelledby="map-title">
           <h3 id="map-title">City locations</h3>
